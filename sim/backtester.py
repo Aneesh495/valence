@@ -8,9 +8,14 @@ into an automated institutional risk report.
 
 import sys
 import numpy as np
-from portfolio_var import PortfolioRiskCalculator, MarketAssetConfig, Position
-from monte_carlo import MultiAssetSimulator, SimulationConfig
-from liquidation_dynamics import LiquidationAuctionSimulator, DutchAuctionParameters
+if __package__:
+    from .portfolio_var import PortfolioRiskCalculator, MarketAssetConfig, Position
+    from .monte_carlo import MultiAssetSimulator, SimulationConfig
+    from .liquidation_dynamics import LiquidationAuctionSimulator, DutchAuctionParameters
+else:
+    from portfolio_var import PortfolioRiskCalculator, MarketAssetConfig, Position
+    from monte_carlo import MultiAssetSimulator, SimulationConfig
+    from liquidation_dynamics import LiquidationAuctionSimulator, DutchAuctionParameters
 
 
 def run_full_risk_benchmark():
