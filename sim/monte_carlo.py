@@ -62,10 +62,12 @@ class MultiAssetSimulator:
 
             # Poisson jump component
             num_jumps = np.random.poisson(self.config.jump_intensity * dt, size=(self.config.num_paths, 1))
-            jump_sizes = np.where(
-                num_jumps > 0,
-                np.random.normal(self.config.jump_mean, self.config.jump_std, size=(self.config.num_paths, k)),
-                0.0
+            # The sum of n independent normal log-jumps has mean n*mu
+            # and variance n*sigma^2. A zero count produces exactly zero.
+            jump_sizes = np.random.normal(
+                num_jumps * self.config.jump_mean,
+                np.sqrt(num_jumps) * self.config.jump_std,
+                size=(self.config.num_paths, k),
             )
 
             paths[:, t + 1, :] = paths[:, t, :] * np.exp(diffusion_increment + jump_sizes)
