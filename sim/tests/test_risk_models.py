@@ -4,6 +4,7 @@ Unit tests for Valence quantitative risk and simulation models.
 """
 
 import unittest
+from unittest.mock import patch
 import numpy as np
 from sim.portfolio_var import PortfolioRiskCalculator, MarketAssetConfig, Position
 from sim.monte_carlo import MultiAssetSimulator, SimulationConfig
@@ -38,6 +39,27 @@ class TestRiskModels(unittest.TestCase):
         var, cvar = self.calculator.compute_parametric_var(positions, confidence_level=0.99)
         self.assertGreater(var, 0)
         self.assertGreater(cvar, var)
+
+    def test_compound_jump_with_zero_one_and_multiple_events(self):
+        simulator = MultiAssetSimulator(
+            asset_names=["A", "B"],
+            initial_prices={"A": 100.0, "B": 200.0},
+            annual_volatilities={"A": 0.0, "B": 0.0},
+            correlation_matrix=np.eye(2),
+            config=SimulationConfig(num_paths=3, num_steps=1, jump_mean=-0.2, jump_std=0.1),
+        )
+        noise = np.array([[1.0, -0.5]] * 3)
+        with patch("sim.monte_carlo.np.random.standard_normal", return_value=np.zeros((3, 2))), \
+             patch("sim.monte_carlo.np.random.poisson", return_value=np.array([[0], [1], [3]])), \
+             patch("sim.monte_carlo.np.random.normal", side_effect=lambda loc, scale, size: loc + scale * noise):
+            result = simulator.generate_paths()
+
+        expected_log_return = [
+            [0.0, 0.0],
+            [-0.1, -0.25],
+            [-0.6 + np.sqrt(3) * 0.1, -0.6 - np.sqrt(3) * 0.05],
+        ]
+        np.testing.assert_allclose(np.log(result[:, 1, :] / result[:, 0, :]), expected_log_return)
 
     def test_dutch_auction_decay(self):
         params = DutchAuctionParameters(
