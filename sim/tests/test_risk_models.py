@@ -32,6 +32,15 @@ class TestRiskModels(unittest.TestCase):
         self.assertLess(res["net_mmr_usd"], res["gross_mmr_usd"])
         self.assertGreater(res["diversification_benefit_usd"], 0)
 
+    def test_flat_portfolio_preserves_margin_report_fields(self):
+        flat = self.calculator.evaluate_margin([], collateral_usd=20000.0)
+        active = self.calculator.evaluate_margin(
+            [Position("BTC-PERP", size=1.0, entry_price=60000.0, mark_price=60000.0)],
+            collateral_usd=20000.0,
+        )
+        self.assertEqual(flat["diversification_benefit_usd"], 0.0)
+        self.assertEqual(flat.keys(), active.keys())
+
     def test_parametric_var_positive(self):
         positions = [
             Position("BTC-PERP", size=1.0, entry_price=60000.0, mark_price=60000.0),
