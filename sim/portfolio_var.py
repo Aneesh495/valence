@@ -79,6 +79,7 @@ class PortfolioRiskCalculator:
                 "health_factor": float("inf"),
                 "is_solvent": True,
                 "is_liquidatable": False,
+                "diversification_benefit_usd": 0.0,
             }
 
         market_ids = [p.market_id for p in positions]
