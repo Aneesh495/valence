@@ -71,8 +71,10 @@ def run_full_risk_benchmark():
     print(f"1-Day 99% Parametric VaR : ${var_99:,.2f}")
     print(f"1-Day 99% Expected Short : ${cvar_99:,.2f}")
 
-    assert margin_eval["is_solvent"]
-    assert margin_eval["net_mmr_usd"] < margin_eval["gross_mmr_usd"]
+    if not margin_eval["is_solvent"]:
+        raise RuntimeError("benchmark portfolio is insolvent")
+    if not margin_eval["net_mmr_usd"] < margin_eval["gross_mmr_usd"]:
+        raise RuntimeError("benchmark portfolio did not show a diversification offset")
 
     # 3. Monte Carlo Jump-Diffusion Stress Testing
     print("\n[MONTE CARLO JUMP-DIFFUSION STRESS TEST]")
