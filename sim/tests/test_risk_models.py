@@ -3,6 +3,8 @@
 Unit tests for Valence quantitative risk and simulation models.
 """
 
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 import numpy as np
@@ -31,6 +33,21 @@ class TestRiskModels(unittest.TestCase):
         self.assertTrue(res["is_solvent"])
         self.assertLess(res["net_mmr_usd"], res["gross_mmr_usd"])
         self.assertGreater(res["diversification_benefit_usd"], 0)
+
+    def test_optimized_benchmark_does_not_pass_failed_margin_check(self):
+        code = (
+            "from sim import backtester; "
+            "cls = backtester.PortfolioRiskCalculator; "
+            "original = cls.evaluate_margin; "
+            "cls.evaluate_margin = lambda self, *a, **k: "
+            "dict(original(self, *a, **k), is_solvent=False); "
+            "backtester.run_full_risk_benchmark()"
+        )
+        result = subprocess.run([sys.executable, "-O", "-c", code],
+                                capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("benchmark portfolio is insolvent", result.stderr)
+        self.assertNotIn("ALL QUANTITATIVE SIMULATION CHECKS PASSED", result.stdout)
 
     def test_flat_portfolio_preserves_margin_report_fields(self):
         flat = self.calculator.evaluate_margin([], collateral_usd=20000.0)
