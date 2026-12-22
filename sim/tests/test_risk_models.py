@@ -66,6 +66,19 @@ class TestRiskModels(unittest.TestCase):
         self.assertGreater(var, 0)
         self.assertGreater(cvar, var)
 
+    def test_default_simulation_configuration_is_not_shared(self):
+        args = dict(asset_names=["A"], initial_prices={"A": 100.0},
+                    annual_volatilities={"A": 0.0}, correlation_matrix=np.eye(1))
+        first = MultiAssetSimulator(**args)
+        second = MultiAssetSimulator(**args)
+        original_steps = second.config.num_steps
+        try:
+            first.config.num_steps = 1
+            self.assertEqual(second.config.num_steps, original_steps)
+            self.assertEqual(MultiAssetSimulator(**args).config.num_steps, original_steps)
+        finally:
+            first.config.num_steps = original_steps
+
     def test_compound_jump_with_zero_one_and_multiple_events(self):
         simulator = MultiAssetSimulator(
             asset_names=["A", "B"],
