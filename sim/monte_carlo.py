@@ -7,7 +7,7 @@ evaluates clearinghouse portfolio margin solvency under extreme market dislocati
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 
@@ -30,13 +30,13 @@ class MultiAssetSimulator:
         initial_prices: Dict[str, float],
         annual_volatilities: Dict[str, float],
         correlation_matrix: np.ndarray,
-        config: SimulationConfig = SimulationConfig()
+        config: Optional[SimulationConfig] = None
     ):
         self.asset_names = asset_names
         self.initial_prices = np.array([initial_prices[a] for a in asset_names], dtype=np.float64)
         self.vols = np.array([annual_volatilities[a] for a in asset_names], dtype=np.float64)
         self.corr = correlation_matrix
-        self.config = config
+        self.config = config if config is not None else SimulationConfig()
         self.cholesky = np.linalg.cholesky(correlation_matrix)
 
     def generate_paths(self) -> np.ndarray:
