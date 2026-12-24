@@ -24,6 +24,21 @@ class TestRiskModels(unittest.TestCase):
         self.correlations = {("BTC-PERP", "ETH-PERP"): 0.85}
         self.calculator = PortfolioRiskCalculator(self.markets, self.correlations)
 
+    def test_pairwise_valid_correlations_must_form_a_psd_matrix(self):
+        markets={k:MarketAssetConfig(k,1.,1000,500) for k in ("A","B","C")}
+        risk=PortfolioRiskCalculator(markets,{("A","B"):.9,("A","C"):.9,("B","C"):-.9})
+        with self.assertRaisesRegex(ValueError,"positive semidefinite"):
+            risk.build_covariance_matrix(["A","B","C"])
+        valid=PortfolioRiskCalculator(markets,{("A","B"):1.,("A","C"):1.,("B","C"):1.})
+        np.testing.assert_allclose(valid.build_covariance_matrix(["A","B","C"]),np.ones((3,3)))
+
+    def test_covariance_rejects_inconsistent_or_nonfinite_correlations(self):
+        for corr in ({("BTC-PERP","ETH-PERP"):1.1},
+                     {("BTC-PERP","ETH-PERP"):float("nan")},
+                     {("BTC-PERP","ETH-PERP"):.5,("ETH-PERP","BTC-PERP"):.2}):
+            with self.subTest(corr=corr), self.assertRaises(ValueError):
+                PortfolioRiskCalculator(self.markets,corr).build_covariance_matrix(["BTC-PERP","ETH-PERP"])
+
     def test_hedged_portfolio_margin_reduction(self):
         positions = [
             Position("BTC-PERP", size=1.0, entry_price=60000.0, mark_price=60000.0),
