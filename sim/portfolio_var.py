@@ -54,14 +54,26 @@ class PortfolioRiskCalculator:
 
     def build_covariance_matrix(self, market_ids: List[str]) -> np.ndarray:
         n = len(market_ids)
-        cov = np.zeros((n, n), dtype=np.float64)
+        if n == 0:
+            return np.zeros((0, 0), dtype=np.float64)
+        vols = np.array([self.markets[mid].annual_volatility for mid in market_ids], dtype=np.float64)
+        if not np.isfinite(vols).all() or np.any(vols < 0):
+            raise ValueError("annual volatility must be finite and nonnegative")
+        corr = np.eye(n, dtype=np.float64)
         for i in range(n):
-            vol_i = self.markets[market_ids[i]].annual_volatility
-            for j in range(n):
-                vol_j = self.markets[market_ids[j]].annual_volatility
-                rho = self.get_correlation(market_ids[i], market_ids[j])
-                cov[i, j] = rho * vol_i * vol_j
-        return cov
+            for j in range(i + 1, n):
+                m1, m2 = market_ids[i], market_ids[j]
+                a, b = self.correlations.get((m1, m2)), self.correlations.get((m2, m1))
+                if a is not None and b is not None and a != b:
+                    raise ValueError("correlations must be symmetric")
+                rho = self.get_correlation(m1, m2)
+                if not np.isfinite(rho) or abs(rho) > 1:
+                    raise ValueError("correlation must be finite and in [-1, 1]")
+                corr[i,j] = corr[j,i] = rho
+        tolerance = 32 * n * np.finfo(np.float64).eps
+        if np.linalg.eigvalsh(corr)[0] < -tolerance:
+            raise ValueError("correlation matrix must be positive semidefinite")
+        return corr * np.outer(vols, vols)
 
     def evaluate_margin(
         self,
