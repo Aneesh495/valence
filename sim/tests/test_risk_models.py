@@ -94,6 +94,24 @@ class TestRiskModels(unittest.TestCase):
         finally:
             first.config.num_steps = original_steps
 
+    def test_simulator_accepts_positive_semidefinite_perfect_correlation(self):
+        args = dict(asset_names=["A", "B"], initial_prices={"A": 100., "B": 100.},
+                    annual_volatilities={"A": .2, "B": .2},
+                    config=SimulationConfig(num_paths=4, num_steps=2, jump_intensity=0.))
+        simulator = MultiAssetSimulator(correlation_matrix=np.ones((2, 2)), **args)
+        np.testing.assert_allclose(simulator.cholesky @ simulator.cholesky.T, np.ones((2, 2)), atol=1e-14)
+        paths = simulator.generate_paths()
+        np.testing.assert_allclose(paths[:, :, 0], paths[:, :, 1], atol=1e-12)
+
+    def test_simulator_rejects_malformed_correlation_matrices(self):
+        args = dict(asset_names=["A", "B"], initial_prices={"A": 100., "B": 100.},
+                    annual_volatilities={"A": .2, "B": .2})
+        for matrix in (np.array([[1., .8], [.1, 1.]]), np.diag([2., 1.]), np.eye(3),
+                       np.array([[1., np.nan], [np.nan, 1.]]),
+                       np.array([[1., 1.2], [1.2, 1.]])):
+            with self.subTest(matrix=matrix), self.assertRaisesRegex(ValueError, "correlation"):
+                MultiAssetSimulator(correlation_matrix=matrix, **args)
+
     def test_compound_jump_with_zero_one_and_multiple_events(self):
         simulator = MultiAssetSimulator(
             asset_names=["A", "B"],
