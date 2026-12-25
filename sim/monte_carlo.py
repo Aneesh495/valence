@@ -35,9 +35,26 @@ class MultiAssetSimulator:
         self.asset_names = asset_names
         self.initial_prices = np.array([initial_prices[a] for a in asset_names], dtype=np.float64)
         self.vols = np.array([annual_volatilities[a] for a in asset_names], dtype=np.float64)
-        self.corr = correlation_matrix
+        corr = np.asarray(correlation_matrix, dtype=np.float64)
+        n = len(asset_names)
+        tolerance = 32 * max(1, n) * np.finfo(np.float64).eps
+        if n == 0 or corr.shape != (n, n) or not np.isfinite(corr).all():
+            raise ValueError("correlation matrix must be finite and match asset dimensions")
+        if not np.allclose(corr, corr.T, rtol=0, atol=tolerance):
+            raise ValueError("correlation matrix must be symmetric")
+        if not np.allclose(np.diag(corr), 1.0, rtol=0, atol=tolerance) or np.any(np.abs(corr) > 1 + tolerance):
+            raise ValueError("correlation matrix must have unit diagonal and entries in [-1, 1]")
+        self.corr = (corr + corr.T) * 0.5
         self.config = config if config is not None else SimulationConfig()
-        self.cholesky = np.linalg.cholesky(correlation_matrix)
+        eigenvalues, eigenvectors = np.linalg.eigh(self.corr)
+        if eigenvalues[0] < -tolerance:
+            raise ValueError("correlation matrix must be positive semidefinite")
+        # Preserve the Cholesky path for positive definite inputs. A valid
+        # singular correlation has an exact lower-rank square root instead.
+        if eigenvalues[0] > tolerance:
+            self.cholesky = np.linalg.cholesky(self.corr)
+        else:
+            self.cholesky = eigenvectors * np.sqrt(np.maximum(eigenvalues, 0.0))
 
     def generate_paths(self) -> np.ndarray:
         """
